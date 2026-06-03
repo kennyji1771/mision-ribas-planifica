@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Mapa Mental - Misión Ribas</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Roboto,sans-serif;background:#f0f4fa;padding:20px;}
+.app{max-width:1300px;margin:auto;background:white;border-radius:28px;box-shadow:0 10px 25px rgba(0,0,0,0.1);overflow:hidden;}
+.toolbar{background:#1e2f4f;padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;}
+.toolbar button{background:#ffcd3c;border:none;padding:6px 14px;border-radius:30px;font-weight:bold;cursor:pointer;}
+.mapa{padding:20px;max-height:600px;overflow-y:auto;background:white;}
+.card{background:white;border-left:5px solid;border-radius:20px;padding:10px 16px;margin-bottom:12px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.1);}
+.card:hover{background:#f5f7fb;transform:translateX(3px);}
+.level-0{border-left-color:#e67e22;background:#fff6ea;}
+.level-1{border-left-color:#3b82f6;}
+.level-2{border-left-color:#10b981;}
+.level-3{border-left-color:#8b5cf6;}
+.title{font-weight:600;display:flex;justify-content:space-between;}
+.children{margin-left:25px;padding-left:15px;border-left:2px dashed #bbb;margin-top:8px;}
+.collapsed{display:none;}
+.icon{font-size:1.1rem;opacity:0.6;margin-left:10px;}
+footer{background:#eef2f8;text-align:center;padding:10px;font-size:12px;}
+</style>
+</head>
+<body>
+<div class="app">
+    <div class="toolbar">
+        <div style="color:white;font-weight:bold;">🧠 Mapa Mental - Misión Ribas</div>
+        <div>
+            <button id="expandirTodo">🔽 Expandir todo</button>
+            <button id="colapsarTodo">🔼 Colapsar todo</button>
+        </div>
+    </div>
+    <div class="mapa" id="mapa"></div>
+    <footer>Haz clic en las tarjetas para expandir/colapsar | Inicia todo colapsado</footer>
+</div>
+<script>
+    const textoOriginal = "# LA PLANIFICACIÓN EN LA MISIÓN RIBAS\n\n## Definición de Planificación\n- Acción de definir con antelación los objetivos que se quieren lograr.\n- Establece estrategias, recursos y tiempo.\n\n## Entregas y plazos\n- Se entrega al coordinador los jueves.\n- Los primeros 5 días del mes se pasa a coordinación estadal.\n\n## Formas de planificación\n### Anual\n- Contenidos del año escolar.\n\n### Mensual\n- Contenidos del mes.\n\n### Semanal\n- Contenidos a procesar en la semana.\n\n## El Diagnóstico educativo\n\n### Definición\n- Proceso de búsqueda, exploración, regulador y transformador.\n\n### Características\n- Integral\n- Consciente e intencional\n- Sistemático y dinámico\n- Ético y transformador\n\n### ¿Para qué diagnosticamos?\n1. Conocer nivel educativo del grupo.\n2. Trazar estrategias de trabajo.\n\n### Cuándo aplicar\n- Al inicio del período.\n- Al inicio de una clase.\n- Al final de la clase.\n\n### Funciones\n- Buscar, identificar.\n- Determinar cambios.\n- Prevención y transformación.\n- Logros alcanzados.\n\n### Elementos a diagnosticar\n- Intereses, necesidades.\n- Desempeño académico.\n- Entorno familiar.\n- Escuela y ambientes.\n- Entorno social laboral.\n\n### Técnicas\n- Actividades grupales\n- Encuestas\n- Entrevistas\n- Observación\n\n### Cierre Paulo Freire\n- \"Enseñar no es transmitir conocimientos, sino crear posibilidades de construcción.\"";
+    function parsear(texto){
+        const lineas=texto.split(/\r?\n/);
+        const nodos=[]; let pila=[]; let id=1;
+        for(let linea of lineas){
+            linea=linea.trim(); if(!linea)continue;
+            let nivel=-1, etiqueta=linea;
+            if(linea.startsWith("# ")){nivel=0; etiqueta=linea.slice(2).trim();}
+            else if(linea.startsWith("## ")){nivel=1; etiqueta=linea.slice(3).trim();}
+            else if(linea.startsWith("### ")){nivel=2; etiqueta=linea.slice(4).trim();}
+            else if(linea.startsWith("#### ")){nivel=3; etiqueta=linea.slice(5).trim();}
+            else if(linea.startsWith("##### ")){nivel=4; etiqueta=linea.slice(6).trim();}
+            else if(linea.startsWith("- ")||linea.startsWith("* ")){nivel=pila.length?pila[pila.length-1].nivel+1:1; etiqueta=linea.slice(2).trim();}
+            else{nivel=pila.length?pila[pila.length-1].nivel+1:1; etiqueta=linea;}
+            while(pila.length&&pila[pila.length-1].nivel>=nivel) pila.pop();
+            const padreId=pila.length?pila[pila.length-1].id:null;
+            const nuevoId=id++;
+            nodos.push({id:nuevoId, etiqueta, nivel, padreId});
+            pila.push({id:nuevoId, nivel});
+        }
+        const hijosMap=new Map(); nodos.forEach(n=>hijosMap.set(n.id,[]));
+        nodos.forEach(n=>{if(n.padreId) hijosMap.get(n.padreId).push(n.id);});
+        const raices=nodos.filter(n=>n.padreId===null);
+        return {nodos, hijosMap, raices};
+    }
+    function renderizar(raices, nodosMap, hijosMap){
+        const contenedor=document.getElementById('mapa');
+        if(!raices.length){contenedor.innerHTML='<div style="padding:20px;">No se encontró jerarquía</div>'; return;}
+        const build=(idNodo)=>{
+            const nodo=nodosMap.get(idNodo); if(!nodo) return null;
+            const hijos=hijosMap.get(idNodo)||[];
+            const card=document.createElement('div');
+            card.className='card level-'+Math.min(nodo.nivel,7);
+            const tituloDiv=document.createElement('div');
+            tituloDiv.className='title';
+            const span=document.createElement('span');
+            span.textContent=nodo.etiqueta;
+            tituloDiv.appendChild(span);
+            let icono=null;
+            if(hijos.length){
+                icono=document.createElement('span');
+                icono.className='icon';
+                icono.textContent='▶';
+                tituloDiv.appendChild(icono);
+            }
+            card.appendChild(tituloDiv);
+            let childDiv=null;
+            if(hijos.length){
+                childDiv=document.createElement('div');
+                childDiv.className='children collapsed';
+                for(let h of hijos){
+                    const sub=build(h);
+                    if(sub) childDiv.appendChild(sub);
+                }
+                card.appendChild(childDiv);
+                card.addEventListener('click',(e)=>{
+                    e.stopPropagation();
+                    if(childDiv.classList.contains('collapsed')){
+                        childDiv.classList.remove('collapsed');
+                        if(icono) icono.textContent='▼';
+                    }else{
+                        childDiv.classList.add('collapsed');
+                        if(icono) icono.textContent='▶';
+                    }
+                });
+            }
+            return card;
+        };
+        const rootDiv=document.createElement('div');
+        for(let r of raices){
+            const rc=build(r.id);
+            if(rc) rootDiv.appendChild(rc);
+        }
+        contenedor.innerHTML=''; contenedor.appendChild(rootDiv);
+    }
+    const {nodos, hijosMap, raices}=parsear(textoOriginal);
+    const nodosMap=new Map(); nodos.forEach(n=>nodosMap.set(n.id,n));
+    renderizar(raices, nodosMap, hijosMap);
+    document.getElementById('expandirTodo').addEventListener('click',()=>{
+        document.querySelectorAll('.children').forEach(c=>c.classList.remove('collapsed'));
+        document.querySelectorAll('.icon').forEach(i=>i.textContent='▼');
+    });
+    document.getElementById('colapsarTodo').addEventListener('click',()=>{
+        document.querySelectorAll('.children').forEach(c=>c.classList.add('collapsed'));
+        document.querySelectorAll('.icon').forEach(i=>i.textContent='▶');
+    });
+</script>
+</body>
+</html>
